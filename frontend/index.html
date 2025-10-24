@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>CRUD de Pessoas</title>
+
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+
+  <style>
+    body { font-family: Arial; margin: 20px; }
+    input { margin: 5px; }
+    button { margin: 5px; }
+    table, td, th { border: 1px solid black; border-collapse: collapse; padding: 5px; }
+    .error { color: red; }
+    .success { color: green; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const API = "http://127.0.0.1:5000/pessoas";
+
+    function App() {
+      const [pessoas, setPessoas] = React.useState([]);
+      const [form, setForm] = React.useState({ cpf:"", nome:"", email:"", celular:"" });
+      const [editingCpf, setEditingCpf] = React.useState(null);
+      const [msg, setMsg] = React.useState(null);
+
+      const carregar = async () => {
+        try {
+          const res = await fetch(API);
+          if (!res.ok) throw new Error('Erro ao carregar pessoas');
+          setPessoas(await res.json());
+        } catch (err) {
+          setMsg({ type: 'error', text: err.message });
+        }
+      };
+      React.useEffect(carregar, []);
+
+      const salvar = async () => {
+        setMsg(null);
+        try {
+          const method = editingCpf ? "PUT" : "POST";
+          const url = editingCpf ? `${API}/${editingCpf}` : API;
+          const res = await fetch(url, {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(form)
+          });
+          const data = await res.json().catch(()=>null);
+          if (!res.ok) {
+            const text = data && data.error ? data.error : `Erro ${res.status}`;
+            throw new Error(text);
+          }
+          setMsg({ type: 'success', text: editingCpf ? 'Atualizado' : 'Criado' });
+          setForm({ cpf:"", nome:"", email:"", celular:"" });
+          setEditingCpf(null);
+          carregar();
+        } catch (err) {
+          setMsg({ type: 'error', text: err.message });
+        }
+      };
+
+      const excluir = async (cpf) => {
+        setMsg(null);
+        if (!confirm('Confirma exclusão?')) return;
+        try {
+          const res = await fetch(`${API}/${cpf}`, { method: "DELETE" });
+          if (!res.ok) {
+            const data = await res.json().catch(()=>null);
+            const text = data && data.error ? data.error : `Erro ${res.status}`;
+            throw new Error(text);
+          }
+          setMsg({ type: 'success', text: 'Excluído' });
+          carregar();
+        } catch (err) {
+          setMsg({ type: 'error', text: err.message });
+        }
+      };
+
+      const editar = (p) => {
+        setForm({ ...p });
+        setEditingCpf(p.cpf);
+        setMsg(null);
+      };
+
+      const cancelar = () => {
+        setForm({ cpf:"", nome:"", email:"", celular:"" });
+        setEditingCpf(null);
+        setMsg(null);
+      };
+
+      return (
+        <div>
+          <h2>CRUD de Pessoas</h2>
+          {msg && <div className={msg.type === 'error' ? 'error' : 'success'}>{msg.text}</div>}
+          <div>
+            <input placeholder="CPF" value={form.cpf} onChange={e=>setForm({...form,cpf:e.target.value})} disabled={!!editingCpf}/>
+            <input placeholder="Nome" value={form.nome} onChange={e=>setForm({...form,nome:e.target.value})}/>
+            <input placeholder="Email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/>
+            <input placeholder="Celular" value={form.celular} onChange={e=>setForm({...form,celular:e.target.value})}/>
+            <button onClick={salvar}>{editingCpf ? 'Atualizar' : 'Salvar'}</button>
+            {editingCpf && <button onClick={cancelar}>Cancelar</button>}
+          </div>
+
+          <table>
+            <thead><tr><th>CPF</th><th>Nome</th><th>Email</th><th>Celular</th><th>Ações</th></tr></thead>
+            <tbody>
+              {pessoas.map(p => (
+                <tr key={p.cpf}>
+                  <td>{p.cpf}</td>
+                  <td>{p.nome}</td>
+                  <td>{p.email}</td>
+                  <td>{p.celular}</td>
+                  <td>
+                    <button onClick={()=>editar(p)}>Editar</button>
+                    <button onClick={()=>excluir(p.cpf)}>Excluir</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
